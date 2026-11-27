@@ -191,6 +191,7 @@ public sealed class DocumentLayers
 		ShowSelectionLayer = false;
 		SelectionLayer.Clear ();
 		SelectionLayer.Transform.InitIdentity ();
+		SelectionLayer.TransformFilter = null;
 	}
 
 	/// <summary>

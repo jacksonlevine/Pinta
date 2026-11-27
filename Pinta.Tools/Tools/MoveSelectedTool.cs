@@ -25,6 +25,7 @@
 // THE SOFTWARE.
 
 using System;
+using System.Linq;
 using Cairo;
 using Pinta.Core;
 
@@ -32,14 +33,28 @@ namespace Pinta.Tools;
 
 public sealed class MoveSelectedTool : BaseTransformTool
 {
+	private const Filter DEFAULT_RESAMPLING_FILTER = Filter.Good;
+
 	private MovePixelsHistoryItem? hist;
 	private DocumentSelection? original_selection;
 	private readonly Matrix original_transform = CairoExtensions.CreateIdentityMatrix ();
 
 	private readonly SystemManager system_manager;
+	private readonly IWorkspaceService workspace;
+	private ToolBarDropDownButton? resampling_drop_down;
+	private int preferred_resampling_index;
+	private Document? active_document;
+
 	public MoveSelectedTool (IServiceProvider services) : base (services)
 	{
 		system_manager = services.GetService<SystemManager> ();
+		workspace = services.GetService<IWorkspaceService> ();
+		workspace.ActiveDocumentChanged += (_, _) => {
+			if (IsActiveTool ()) {
+				TrackDocument (workspace.HasOpenDocuments ? workspace.ActiveDocument : null);
+				RefreshResamplingDropDown (this, EventArgs.Empty);
+			}
+		};
 	}
 
 	public override string Name => Translations.GetString ("Move Selected Pixels");
@@ -56,6 +71,85 @@ public sealed class MoveSelectedTool : BaseTransformTool
 	public override Gdk.Cursor DefaultCursor => Gdk.Cursor.NewFromTexture (Resources.GetIcon (Pinta.Resources.Icons.ToolMoveCursor), 0, 0, null);
 	public override Gdk.Key ShortcutKey => new (Gdk.Constants.KEY_M);
 	public override int Priority => 5;
+
+	private ToolBarDropDownButton ResamplingDropDown {
+		get {
+			if (resampling_drop_down is null) {
+				resampling_drop_down = ToolBarDropDownButton.New (showLabel: true);
+				// Translators: Good is Cairo's adaptive resampling filter.
+				resampling_drop_down.AddItem (Translations.GetString ("Good (Adaptive)"), string.Empty, DEFAULT_RESAMPLING_FILTER);
+				foreach (ResamplingMode mode in Enum.GetValues<ResamplingMode> ())
+					resampling_drop_down.AddItem (mode.GetLabel (), string.Empty, mode.ToCairoFilter ());
+				resampling_drop_down.SelectedIndex = Settings.GetSetting (SettingNames.MOVE_SELECTED_RESAMPLING, 0);
+				preferred_resampling_index = resampling_drop_down.SelectedIndex;
+				resampling_drop_down.SelectedItemChanged += OnResamplingChanged;
+			}
+
+			return resampling_drop_down;
+		}
+	}
+
+	protected override void OnBuildToolBar (Gtk.Box toolbar)
+	{
+		base.OnBuildToolBar (toolbar);
+		toolbar.Append (Gtk.Label.New (Translations.GetString ("Resampling:")));
+		toolbar.Append (ResamplingDropDown);
+	}
+
+	protected override void OnSaveSettings (ISettingsService settings)
+	{
+		base.OnSaveSettings (settings);
+		if (resampling_drop_down is not null)
+			settings.PutSetting (SettingNames.MOVE_SELECTED_RESAMPLING, preferred_resampling_index);
+	}
+
+	private void OnResamplingChanged (object? sender, EventArgs e)
+	{
+		preferred_resampling_index = ResamplingDropDown.SelectedIndex;
+		if (active_document?.Layers.ShowSelectionLayer != true)
+			return;
+
+		active_document.Layers.SelectionLayer.TransformFilter = ResamplingDropDown.SelectedItem.GetTagOrDefault (DEFAULT_RESAMPLING_FILTER);
+		active_document.Workspace.Invalidate ();
+	}
+
+	private void RefreshResamplingDropDown (object? sender, EventArgs e)
+	{
+		ToolBarDropDownButton drop_down = ResamplingDropDown;
+		Filter? filter = active_document?.Layers.ShowSelectionLayer == true
+			? active_document.Layers.SelectionLayer.TransformFilter
+			: null;
+		ToolBarItem? item = filter is Filter value
+			? drop_down.Items.FirstOrDefault (item => item.Tag is Filter tag && tag == value)
+			: null;
+
+		drop_down.SelectedItemChanged -= OnResamplingChanged;
+		drop_down.SelectedItem = item ?? drop_down.Items[preferred_resampling_index];
+		drop_down.SelectedItemChanged += OnResamplingChanged;
+	}
+
+	private void TrackDocument (Document? document)
+	{
+		if (active_document is not null) {
+			active_document.History.HistoryItemAdded -= RefreshResamplingDropDown;
+			active_document.History.ActionUndone -= RefreshResamplingDropDown;
+			active_document.History.ActionRedone -= RefreshResamplingDropDown;
+		}
+
+		active_document = document;
+		if (document is not null) {
+			document.History.HistoryItemAdded += RefreshResamplingDropDown;
+			document.History.ActionUndone += RefreshResamplingDropDown;
+			document.History.ActionRedone += RefreshResamplingDropDown;
+		}
+	}
+
+	protected override void OnActivated (Document? document)
+	{
+		base.OnActivated (document);
+		TrackDocument (document);
+		RefreshResamplingDropDown (this, EventArgs.Empty);
+	}
 
 	protected override RectangleD GetSourceRectangle (Document document)
 		=> document.Selection.GetBounds ();
@@ -101,6 +195,7 @@ public sealed class MoveSelectedTool : BaseTransformTool
 			surf_ctx.Fill ();
 		}
 
+		document.Layers.SelectionLayer.TransformFilter = ResamplingDropDown.SelectedItem.GetTagOrDefault (DEFAULT_RESAMPLING_FILTER);
 		document.Workspace.Invalidate ();
 	}
 
@@ -143,5 +238,6 @@ public sealed class MoveSelectedTool : BaseTransformTool
 		base.OnDeactivated (document, newTool);
 
 		document?.FinishSelection ();
+		TrackDocument (null);
 	}
 }

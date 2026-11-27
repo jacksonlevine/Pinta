@@ -42,11 +42,19 @@ partial class CairoExtensions
 		Surface src,
 		BlendMode mode = BlendMode.Normal,
 		double opacity = 1.0)
+		=> g.BlendSurface (src, mode, opacity, filter: null);
+
+	internal static void BlendSurface (
+		this Context g,
+		Surface src,
+		BlendMode mode,
+		double opacity,
+		Filter? filter)
 	{
 		g.Save ();
 
 		g.SetBlendMode (mode);
-		g.SetSourceSurface (src, 0, 0);
+		g.SetSourceSurface (src, filter);
 		g.PaintWithAlpha (opacity);
 
 		g.Restore ();

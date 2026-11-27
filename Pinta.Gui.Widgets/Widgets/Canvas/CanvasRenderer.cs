@@ -101,8 +101,9 @@ public sealed class CanvasRenderer
 
 			g.Transform (layer.Transform);
 
-			// Use nearest-neighbor interpolation when zoomed in so that there isn't any smoothing.
-			ResamplingMode filter = (scale_ratio <= 1) ? ResamplingMode.NearestNeighbor : ResamplingMode.Bilinear;
+			// Choose interpolation based on the canvas zoom when the layer has no transform filter.
+			Cairo.Filter filter = layer.TransformFilter
+				?? (scale_ratio <= 1 ? Cairo.Filter.Nearest : Cairo.Filter.Bilinear);
 
 			g.SetSourceSurface (surface, filter);
 

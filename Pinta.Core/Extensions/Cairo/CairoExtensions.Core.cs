@@ -112,11 +112,21 @@ partial class CairoExtensions
 		this Context g,
 		Surface surface,
 		ResamplingMode resamplingMode)
-	{
-		SurfacePattern src_pattern = new (surface) {
-			Filter = resamplingMode.ToCairoFilter (),
-		};
+		=> g.SetSourceSurface (surface, resamplingMode.ToCairoFilter ());
 
+	public static void SetSourceSurface (
+		this Context g,
+		Surface surface,
+		Filter? filter)
+	{
+		if (filter is null) {
+			g.SetSourceSurface (surface, 0, 0);
+			return;
+		}
+
+		using SurfacePattern src_pattern = new (surface) {
+			Filter = filter.Value,
+		};
 		g.SetSource (src_pattern);
 	}
 }

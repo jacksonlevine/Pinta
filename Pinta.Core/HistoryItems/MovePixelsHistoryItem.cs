@@ -38,6 +38,7 @@ public sealed class MovePixelsHistoryItem : BaseHistoryItem
 	private readonly Document doc;
 	private DocumentSelection? old_selection;
 	private Matrix old_transform = CairoExtensions.CreateIdentityMatrix ();
+	private Filter? old_transform_filter;
 	private ImageSurface? old_surface;
 	private int layer_index;
 	private bool lifted;            // Whether this item has lift
@@ -69,6 +70,8 @@ public sealed class MovePixelsHistoryItem : BaseHistoryItem
 		Matrix swap_transform = doc.Layers.SelectionLayer.Transform;
 		doc.Layers.SelectionLayer.Transform = old_transform;
 		old_transform = swap_transform;
+		(doc.Layers.SelectionLayer.TransformFilter, old_transform_filter) =
+			(old_transform_filter, doc.Layers.SelectionLayer.TransformFilter);
 
 		if (lifted) {
 			// Grab the original surface
@@ -101,5 +104,6 @@ public sealed class MovePixelsHistoryItem : BaseHistoryItem
 
 		old_selection = doc.Selection.Clone ();
 		old_transform = doc.Layers.SelectionLayer.Transform.Clone ();
+		old_transform_filter = doc.Layers.SelectionLayer.TransformFilter;
 	}
 }

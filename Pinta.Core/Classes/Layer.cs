@@ -59,6 +59,7 @@ public class Layer : ObservableObject
 
 	public ImageSurface Surface { get; set; }
 	public Matrix Transform { get; set; }
+	public Filter? TransformFilter { get; set; }
 
 	public static string OpacityProperty { get; } = nameof (Opacity);
 	public static string HiddenProperty { get; } = nameof (Hidden);
@@ -124,7 +125,7 @@ public class Layer : ObservableObject
 		if (transform)
 			ctx.Transform (Transform);
 
-		ctx.BlendSurface (surface, BlendMode, opacity);
+		ctx.BlendSurface (surface, BlendMode, opacity, transform ? TransformFilter : null);
 
 		ctx.Restore ();
 	}
@@ -147,7 +148,7 @@ public class Layer : ObservableObject
 			ctx.Transform (Transform);
 
 		ctx.Operator = op;
-		ctx.SetSourceSurface (surface, 0, 0);
+		ctx.SetSourceSurface (surface, transform ? TransformFilter : null);
 
 		if (opacity >= 1.0)
 			ctx.Paint ();

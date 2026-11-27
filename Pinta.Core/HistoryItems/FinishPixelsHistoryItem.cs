@@ -33,6 +33,7 @@ public sealed class FinishPixelsHistoryItem : BaseHistoryItem
 	private ImageSurface? old_selection_layer;
 	private ImageSurface? old_surface;
 	private Matrix old_transform = CairoExtensions.CreateIdentityMatrix ();
+	private Filter? old_transform_filter;
 
 	public override bool CausesDirty => false;
 
@@ -54,6 +55,7 @@ public sealed class FinishPixelsHistoryItem : BaseHistoryItem
 
 		doc.Layers.SelectionLayer.Surface = old_selection_layer!; // NRT - Set in TakeSnapshot
 		doc.Layers.SelectionLayer.Transform = old_transform;
+		doc.Layers.SelectionLayer.TransformFilter = old_transform_filter;
 		doc.Layers.CurrentUserLayer.Surface = old_surface!;
 
 		old_transform = swap_transform;
@@ -79,6 +81,7 @@ public sealed class FinishPixelsHistoryItem : BaseHistoryItem
 		old_surface = swap_surf;
 		old_selection_layer = swap_sel;
 		old_transform = swap_transfrom;
+		old_transform_filter = doc.Layers.SelectionLayer.TransformFilter;
 
 		doc.Layers.DestroySelectionLayer ();
 		PintaCore.Workspace.Invalidate ();
@@ -91,5 +94,6 @@ public sealed class FinishPixelsHistoryItem : BaseHistoryItem
 		old_selection_layer = doc.Layers.SelectionLayer.Surface.Clone ();
 		old_surface = doc.Layers.CurrentUserLayer.Surface.Clone ();
 		old_transform = doc.Layers.SelectionLayer.Transform.Clone ();
+		old_transform_filter = doc.Layers.SelectionLayer.TransformFilter;
 	}
 }
